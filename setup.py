@@ -5,6 +5,73 @@ import platform
 from glob import glob
 
 
+def _try_import_torch():
+    """Try to import torch, first normally, then from user's site packages if in isolated build environment."""
+    try:
+        import torch
+        from torch.utils.cpp_extension import BuildExtension, CppExtension, CUDAExtension
+        try:
+            from torch.utils.cpp_extension import ROCMExtension
+        except ImportError:
+            ROCMExtension = None
+        return torch, BuildExtension, CppExtension, CUDAExtension, ROCMExtension
+    except ImportError:
+        # If not found, try to add user's site packages and other possible paths
+        import site
+        import sysconfig
+        
+        # Collect possible site package paths
+        additional_paths = []
+        
+        # User site packages
+        if hasattr(site, 'USER_SITE'):
+            additional_paths.append(site.USER_SITE)
+        
+        # Try to find other site packages from sysconfig
+        for scheme in sysconfig.get_scheme_names():
+            try:
+                paths = sysconfig.get_paths(scheme=scheme)
+                if 'purelib' in paths:
+                    additional_paths.append(paths['purelib'])
+                if 'platlib' in paths:
+                    additional_paths.append(paths['platlib'])
+            except Exception:
+                pass
+        
+        # Also check parent directories in case we're in a virtualenv
+        # Look for site-packages in parent directories
+        import os
+        current_dir = os.path.abspath(os.curdir)
+        for _ in range(5):
+            candidate = os.path.join(current_dir, 'lib', 'site-packages')
+            if os.path.exists(candidate):
+                additional_paths.append(candidate)
+            candidate = os.path.join(current_dir, 'lib64', 'site-packages')
+            if os.path.exists(candidate):
+                additional_paths.append(candidate)
+            current_dir = os.path.dirname(current_dir)
+        
+        # Add paths to sys.path temporarily
+        original_path = sys.path.copy()
+        for path in additional_paths:
+            if path and path not in sys.path:
+                sys.path.insert(0, path)
+        
+        # Try importing again
+        try:
+            import torch
+            from torch.utils.cpp_extension import BuildExtension, CppExtension, CUDAExtension
+            try:
+                from torch.utils.cpp_extension import ROCMExtension
+            except ImportError:
+                ROCMExtension = None
+            return torch, BuildExtension, CppExtension, CUDAExtension, ROCMExtension
+        except ImportError:
+            # Restore original path
+            sys.path = original_path
+            raise
+
+
 def get_extension_config():
     """Import torch and torch extension builders only when we are building extensions.
 
@@ -13,12 +80,7 @@ def get_extension_config():
     `pyproject.toml` lists torch in build-system.requires.
     """
     # Import here so an environment that already has torch can be used for local builds
-    from torch.utils.cpp_extension import BuildExtension, CppExtension, CUDAExtension
-    try:
-        from torch.utils.cpp_extension import ROCMExtension
-    except ImportError:
-        ROCMExtension = None
-    import torch
+    torch, BuildExtension, CppExtension, CUDAExtension, ROCMExtension = _try_import_torch()
 
     extension_dir = "torch_ans"
     sources = glob(f"{extension_dir}/*.cpp")
@@ -29,14 +91,11 @@ def get_extension_config():
     extra_link_args = []
 
     if sys.platform == "win32":
-        extra_compile_args["cxx"] = ["/std:c++17", "/O2", "/openmp"]
+        extra_compile_args["cxx"] = ["/std:c++17", "/O1", "/openmp"]
     elif sys.platform == "darwin":
-        extra_compile_args["cxx"] = ["-std=c++17", "-O3", "-mmacosx-version-min=10.14"]
+        extra_compile_args["cxx"] = ["-std=c++17", "-O1", "-mmacosx-version-min=10.14"]
     else:
-        extra_compile_args["cxx"] = ["-std=c++17", "-O3", "-fopenmp"]
-
-    if platform.machine() == "x86_64":
-        extra_compile_args["cxx"] += ["-march=native"]
+        extra_compile_args["cxx"] = ["-std=c++17", "-O1", "-fopenmp"]
 
     define_macros = []
     if (torch.cuda.is_available() and os.getenv("WITH_CUDA", "0") == "1") or os.getenv("FORCE_CUDA", "0") == "1":
@@ -73,7 +132,13 @@ def get_extension_config():
             extra_link_args=extra_link_args,
         )
     ]
-    cmdclass = {"build_ext": BuildExtension}
+    # Use custom BuildExtension with ninja disabled and parallelism limited
+    class CustomBuildExtension(BuildExtension):
+        def __init__(self, *args, **kwargs):
+            kwargs['use_ninja'] = False
+            super().__init__(*args, **kwargs)
+            self.parallel = 1
+    cmdclass = {"build_ext": CustomBuildExtension}
     # Record the torch version used at build time so we can verify at runtime.
     try:
         build_ver_path = os.path.join(extension_dir, "_torch_build_version.py")
