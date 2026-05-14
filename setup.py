@@ -89,8 +89,7 @@ def get_extension_config():
 
 # Only import/build extensions when building distributions or extensions.
 # This prevents importing torch during metadata-only operations and allows
-# local installs to use an existing torch in the environment by using
-# `pip install . --no-build-isolation` if desired.
+# local installs to use an existing torch in the environment.
 ext_modules = []
 cmdclass = {}
 if any(arg in sys.argv for arg in ("build_ext", "bdist_wheel", "bdist_egg", "install", "develop")):

@@ -25,8 +25,7 @@ if BUILD_TORCH_VERSION is not None:
 			f"torch_ans was compiled with torch {BUILD_TORCH_VERSION} but the runtime "
 			f"torch is {_torch.__version__}. Install a wheel compiled against your "
 			"installed PyTorch or rebuild this package against your torch version. "
-			"For local development, you can `pip install . --no-build-isolation` after "
-			"pre-installing the desired torch in your environment."
+			"For local development, ensure PyTorch is installed, then `pip install .`."
 		)
 
 # Import compiled extension (may raise if ABI mismatches)

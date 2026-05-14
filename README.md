@@ -18,43 +18,45 @@ This extension is designed as an efficient, extensible replacement to [torchac](
 - **Off-the-shelf for research**: Modular design using C++ templates, allowing for rapid prototyping and extension of new rANS variants without compromise on efficiency.
 
 ## Installation
-It is highly recommended to install a specific version of [PyTorch](https://pytorch.org/get-started/locally/) first, then install torch_ans with `--no-build-isolation`. This is important for PyTorch version compability!
 
+### Prerequisites
+- Install PyTorch first: [https://pytorch.org/get-started/locally/](https://pytorch.org/get-started/locally/)
+- For CUDA support, install PyTorch with CUDA (e.g., `pip install torch --index-url https://download.pytorch.org/whl/cu124`)
 
 ### From PyPI
 
 ```bash
-pip install torch_ans --no-build-isolation
+pip install torch_ans
 ```
 
-To build with CUDA support:
+To build with CUDA support (requires CUDA-enabled PyTorch):
 
 ```bash
-WITH_CUDA=1 pip install torch_ans --no-build-isolation
+WITH_CUDA=1 pip install torch_ans
 ```
 
 To build with ROCm/AMDGPU support when using a ROCm-enabled PyTorch installation (not tested yet):
 
 ```bash
-WITH_HIP=1 pip install torch_ans --no-build-isolation
+WITH_HIP=1 pip install torch_ans
 ```
 
 
 ### From source
 ```bash
-pip install . --no-build-isolation
+pip install .
 ```
 
 To build with CUDA support:
 
 ```bash
-WITH_CUDA=1 pip install . --no-build-isolation
+WITH_CUDA=1 pip install .
 ```
 
 To build with ROCm/AMDGPU support when using a ROCm-enabled PyTorch installation (not tested yet):
 
 ```bash
-WITH_HIP=1 pip install . --no-build-isolation
+WITH_HIP=1 pip install .
 ```
 
 ## Usage
